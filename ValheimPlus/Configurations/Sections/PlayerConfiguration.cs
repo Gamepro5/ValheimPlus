@@ -13,6 +13,7 @@ namespace ValheimPlus.Configurations.Sections
         private ConfigEntry<float> unarmedDamageScaleEntry;
         private ConfigEntry<bool> cropNotifierEntry;
         private ConfigEntry<float> restSecondsPerComfortLevelEntry;
+        private ConfigEntry<float> restDurationMultiplierEntry;
         private ConfigEntry<float> deathPenaltyMultiplierEntry;
         private ConfigEntry<bool> autoRepairEntry;
         private ConfigEntry<float> guardianBuffDurationEntry;
@@ -39,6 +40,7 @@ namespace ValheimPlus.Configurations.Sections
         public float unarmedDamageScale => unarmedDamageScaleEntry.Value;
         public bool cropNotifier => cropNotifierEntry.Value;
         public float restSecondsPerComfortLevel => restSecondsPerComfortLevelEntry.Value;
+        public float restDurationMultiplier => restDurationMultiplierEntry.Value;
         public float deathPenaltyMultiplier => deathPenaltyMultiplierEntry.Value;
         public bool autoRepair => autoRepairEntry.Value;
         public float guardianBuffDuration => guardianBuffDurationEntry.Value;
@@ -76,6 +78,8 @@ namespace ValheimPlus.Configurations.Sections
                 "When changed to true, you will not be permitted to place a crop within the grow radius of another crop.");
             restSecondsPerComfortLevelEntry = Bind(config, Section, "restSecondsPerComfortLevel", 60f,
                 "How many seconds each comfort level contributes to the rested bonus.");
+            restDurationMultiplierEntry = Bind(config, Section, "restDurationMultiplier", 0f,
+                "Change the total duration of the rested bonus, base time included, by %.\nThis is a modifier value. 200 makes it last three times as long at every comfort level, -50 halves it.");
             deathPenaltyMultiplierEntry = Bind(config, Section, "deathPenaltyMultiplier", 0f,
                 "Change the death penalty in percentage, where higher will increase the death penalty and lower will reduce it.\nThis is a modifier value. 50 will increase it by 50%, -50 will reduce it by 50%.");
             autoRepairEntry = Bind(config, Section, "autoRepair", false,

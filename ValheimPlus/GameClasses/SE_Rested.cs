@@ -13,14 +13,31 @@ namespace ValheimPlus.GameClasses
     public static class Se_Rested_UpdateTtl_Patch
     {
         /// <summary>
-        /// Updates the time per rested comfort level.
+        /// Updates the time per rested comfort level, and scales the whole duration.
         /// </summary>
         [UsedImplicitly]
-        public static void Prefix(SE_Rested __instance)
+        public static bool Prefix(SE_Rested __instance)
         {
             var config = Configuration.Current.Player;
-            if (!config.IsEnabled) return;
+            if (!config.IsEnabled) return true;
             __instance.m_TTLPerComfortLevel = config.restSecondsPerComfortLevel;
+
+            // ReSharper disable once CompareOfFloatsByEqualityOperator exact default
+            if (config.restDurationMultiplier == 0f) return true;
+
+            // Vanilla's UpdateTTL with the result scaled. m_baseTTL comes from the prefab and can't
+            // be scaled in place: UpdateTTL runs repeatedly on the same instance, so it would compound.
+            var player = __instance.m_character as Player;
+            if (player == null) return true;
+            float ttl = __instance.m_baseTTL + (player.GetComfortLevel() - 1) * __instance.m_TTLPerComfortLevel;
+            ttl = Helper.applyModifierValue(ttl, config.restDurationMultiplier);
+            if (ttl > __instance.m_ttl - __instance.m_time)
+            {
+                __instance.m_ttl = ttl;
+                __instance.m_time = 0f;
+            }
+
+            return false;
         }
     }
 

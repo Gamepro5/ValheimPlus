@@ -1757,6 +1757,12 @@
 				"defaultValue": "60",
 				"defaultType": "float"
 			},
+			"restDurationMultiplier": {
+				"description": "Change the total duration of the rested bonus, base time included, by %. 200 makes it last three times as long at every comfort level, -50 halves it.",
+				"defaultValue": "0",
+				"defaultType": "float",
+				"modifier": "true"
+			},
 			"deathPenaltyMultiplier": {
 				"description": "Change the death penalty in percentage, where higher will increase the death penalty and lower will reduce it.",
 				"defaultValue": "0",
