@@ -15,7 +15,7 @@ namespace ValheimPlus
     // COPYRIGHT 2021 KEVIN "nx#8830" J. // http://n-x.xyz
     // GITHUB REPOSITORY https://github.com/valheimPlus/ValheimPlus
 
-    [BepInPlugin(ValheimPlusGuid, ValheimPlusName, NumericVersion)]
+    [BepInPlugin(ValheimPlusGuid, ValheimPlusName, FullVersion)]
     // Makes BepInEx load Configuration Manager before us when it is installed, so it is already
     // registered when ConfigurationManagerWatcher looks for it. Optional; V+ runs fine without it.
     [BepInDependency(ConfigurationManagerWatcher.ConfigurationManagerGuid,
@@ -27,23 +27,25 @@ namespace ValheimPlus
         internal const string ValheimPlusGuid = "org.bepinex.plugins.valheim_plus";
         private const string ValheimPlusName = "Valheim Plus";
 
-        // Version used when numeric is required (assembly info, bepinex, System.Version parsing).
-        public const string NumericVersion = "0.10.2.0";
+        // Version used when numeric is required (assembly info, System.Version parsing).
+        // Major.Minor.Patch.0: the fourth part only exists for System.Version and stays 0.
+        public const string NumericVersion = "10.4.0.0";
 
         // Extra version, like alpha/beta/rc/stable. Can leave blank if a stable release.
+        // Must start with `-` or be blank.
         private const string VersionExtra = "";
 
-        // Version used when numeric is NOT required (Logging, config file lookup)
+        // Version used when numeric is NOT required (bepinex, Logging, config file lookup)
         public const string FullVersion = NumericVersion + VersionExtra;
 
         // Minimum required version for full compatibility.
         internal const string MinRequiredNumericVersion = NumericVersion;
 
         // The lowest game version this version of V+ is known to work with.
-        private static readonly GameVersion MinSupportedGameVersion = new(1, 0, 12);
+        private static readonly GameVersion MinSupportedGameVersion = new(1, 0, 20);
 
         // The game version this version of V+ was compiled against.
-        private static readonly GameVersion TargetGameVersion = new(1, 0, 15);
+        private static readonly GameVersion TargetGameVersion = new(1, 0, 20);
 
         // Versions we know for sure will not work with this game version.
         // Useful if a PTB is active to exclude it from the stable release.
@@ -80,11 +82,6 @@ namespace ValheimPlus
         private void Awake()
         {
             Logger = base.Logger;
-            Logger.LogInfo($"Valheim game version: {Version.GetVersionString()}");
-            // BepInEx already logs the numeric version, so this only earns its place
-            // when there is a suffix it does not carry.
-            Logger.Log(VersionExtra.Length > 0 ? LogLevel.Info : LogLevel.Debug,
-                $"Valheim Plus full version: {FullVersion}");
             Logger.LogInfo($"Valheim Plus dll file location: '{GetType().Assembly.Location}'");
 
             var tooOld = IsGameVersionTooOld();
@@ -111,20 +108,19 @@ namespace ValheimPlus
                 {
                     Logger.LogWarning($"There is a newer version available of ValheimPlus. Please visit {Repository}.");
                 }
-                else
-                {
-                    Logger.LogInfo($"ValheimPlus [{FullVersion}] is up to date.");
-                }
 
                 // Create VPlus dir if it does not exist.
                 if (!Directory.Exists(VPlusDataDirectoryPath)) Directory.CreateDirectory(VPlusDataDirectoryPath);
 
                 //Map Sync Save Timer
-                if (ZNet.m_isServer && Configuration.Current.Map.IsEnabled &&
-                    Configuration.Current.Map.shareMapProgression)
+                var map = Configuration.Current.Map;
+                if (ZNet.m_isServer && map.IsEnabled && (map.shareMapProgression || map.syncPins))
                 {
                     MapSyncSaveTimer.AutoReset = true;
-                    MapSyncSaveTimer.Elapsed += (_, _) => VPlusMapSync.SaveMapDataToDisk();
+                    if (map.shareMapProgression)
+                        MapSyncSaveTimer.Elapsed += (_, _) => VPlusMapSync.SaveMapDataToDisk();
+                    if (map.syncPins)
+                        MapSyncSaveTimer.Elapsed += (_, _) => VPlusMapPinSync.SavePinsToDisk();
                 }
 
             }

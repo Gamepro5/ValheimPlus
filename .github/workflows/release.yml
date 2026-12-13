@@ -11,7 +11,7 @@ name: Release
 # ONE DELIBERATE DIFFERENCE from those two: the tag is NOT stamped into the assembly version.
 #
 # Server.enforceMod compares version strings between server and client, so this fork keeps
-# upstream's 0.10.2.0 on purpose - that is what lets someone on official ValheimPlus still
+# upstream's version (currently 10.4.0.0) on purpose - that is what lets someone on official ValheimPlus still
 # connect. Our own release numbering lives only in the git tag. The build is verified to still
 # report the upstream version, so a well-meaning bump cannot slip through unnoticed.
 #
@@ -47,7 +47,7 @@ concurrency:
 env:
   VALHEIM_APPID: '896660'
   # Must match the version upstream's bin/create_releases.sh packages against.
-  BEPINEX_VERSION: '5.4.2350'
+  BEPINEX_VERSION: '5.4.2351'
   HARMONYX_VERSION: '2.10.0'
   ILREPACK_VERSION: '2.0.33'
   NETFX_REFS_VERSION: '1.0.3'
@@ -228,9 +228,12 @@ jobs:
         run: python3 .github/verify-build.py ValheimPlus/bin/Release/ValheimPlus.dll
 
       # Upstream's own packaging script, so the archives are laid out exactly like an official
-      # release. Three things stop it running unattended, all fixed in a temp copy so the tree
-      # stays clean: it points at a Windows bin\Debug path, it prompts, and it resolves its output
-      # directories with plain realpath, which fails on a path that does not exist yet.
+      # release. Four things stop it running unattended, all fixed in a temp copy so the tree
+      # stays clean: it points at a Windows bin\Debug path, it prompts, it resolves its output
+      # directories with plain realpath, which fails on a path that does not exist yet, and (since
+      # 10.4.0.0) it builds with Visual Studio's MSBuild and checks the dll version through
+      # powershell.exe. That build-and-check block is cut out: the Build step above already built
+      # the dll, and verify-build.py already checked its version.
       - name: Package
         run: |
           set -euo pipefail
@@ -241,9 +244,14 @@ jobs:
           patched=$(mktemp)
           sed -e 's|VALHEIM_PLUS_DLL="ValheimPlus\\bin\\Debug\\ValheimPlus.dll"|VALHEIM_PLUS_DLL="ValheimPlus/bin/Release/ValheimPlus.dll"|' \
               -e 's|^    read -p "Proceed? \[y/n\] " yn$|    yn=y|' \
+              -e '/^# Build the solution/,/^while true; do$/{/^while true; do$/!d}' \
               bin/create_releases.sh > "$patched"
           grep -q 'bin/Release/ValheimPlus.dll' "$patched" \
             || { echo "::error::Could not rewrite the DLL path - upstream's script must have changed."; exit 1; }
+          if grep -qE 'vswhere|MSBuild|powershell' "$patched"; then
+            echo "::error::Upstream's script still calls Windows build tools - its layout must have changed."
+            exit 1
+          fi
 
           bash "$patched"
 

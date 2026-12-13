@@ -27,6 +27,21 @@ namespace ValheimPlus.GameClasses
         private const int blackmetalChestInventoryMaxCol = 8;
         private const int blackmetalChestInventoryMinCol = 3;
 
+        private const int graustenChestInventoryMaxRows = 20;
+        private const int graustenChestInventoryMinRows = 3;
+        private const int graustenChestInventoryMaxCol = 8;
+        private const int graustenChestInventoryMinCol = 3;
+
+        private const int wardrobeInventoryMaxRows = 20;
+        private const int wardrobeInventoryMinRows = 3;
+        private const int wardrobeInventoryMaxCol = 8;
+        private const int wardrobeInventoryMinCol = 3;
+
+        private const int barrelInventoryMaxRows = 20;
+        private const int barrelInventoryMinRows = 2;
+        private const int barrelInventoryMaxCol = 8;
+        private const int barrelInventoryMinCol = 3;
+
         private const int karveChestInventoryMaxRows = 30;
         private const int karveChestInventoryMinRows = 2;
         private const int karveChestInventoryMaxCol = 8;
@@ -36,6 +51,11 @@ namespace ValheimPlus.GameClasses
         private const int longboatChestInventoryMinRows = 3;
         private const int longboatChestInventoryMaxCol = 8;
         private const int longboatChestInventoryMinCol = 6;
+
+        private const int drakkarChestInventoryMaxRows = 30;
+        private const int drakkarChestInventoryMinRows = 3;
+        private const int drakkarChestInventoryMaxCol = 8;
+        private const int drakkarChestInventoryMinCol = 6;
 
         private const int cartChestInventoryMaxRows = 30;
         private const int cartChestInventoryMinRows = 3;
@@ -97,32 +117,53 @@ namespace ValheimPlus.GameClasses
                     inventoryRows = Helper.Clamp(Configuration.Current.Inventory.blackmetalChestRows, blackmetalChestInventoryMinRows, blackmetalChestInventoryMaxRows);
                     inventoryColumns = Helper.Clamp(Configuration.Current.Inventory.blackmetalChestColumns, blackmetalChestInventoryMinCol, blackmetalChestInventoryMaxCol);
                 }
+                // Grausten chest
+                else if (inventoryName == "$piece_chestgrausten")
+                {
+                    inventoryRows = Helper.Clamp(Configuration.Current.Inventory.graustenChestRows, graustenChestInventoryMinRows, graustenChestInventoryMaxRows);
+                    inventoryColumns = Helper.Clamp(Configuration.Current.Inventory.graustenChestColumns, graustenChestInventoryMinCol, graustenChestInventoryMaxCol);
+                }
+                // Wardrobe
+                else if (inventoryName == "$piece_chestwarderobe")
+                {
+                    inventoryRows = Helper.Clamp(Configuration.Current.Inventory.wardrobeRows, wardrobeInventoryMinRows, wardrobeInventoryMaxRows);
+                    inventoryColumns = Helper.Clamp(Configuration.Current.Inventory.wardrobeColumns, wardrobeInventoryMinCol, wardrobeInventoryMaxCol);
+                }
+                // Barrel
+                else if (inventoryName == "$piece_chestbarrel")
+                {
+                    inventoryRows = Helper.Clamp(Configuration.Current.Inventory.barrelRows, barrelInventoryMinRows, barrelInventoryMaxRows);
+                    inventoryColumns = Helper.Clamp(Configuration.Current.Inventory.barrelColumns, barrelInventoryMinCol, barrelInventoryMaxCol);
+                }
 
                 return;
             } else {
 
                 // is not chest
 
-                string containerName = __instance.transform.parent.name;
-                string inventoryName = ___m_inventory.m_name;
+                string prefabName = Utils.GetPrefabName(__instance.transform.parent.name);
                 ref int inventoryColumns = ref ___m_inventory.m_width;
                 ref int inventoryRows = ref ___m_inventory.m_height;
 
-                // Karve (small boat)
-                // Use Contains because the actual name is "Karve (Clone)"
-                if (containerName.Contains("Karve"))
+                if (prefabName == "Karve")
                 {
                     inventoryRows = Helper.Clamp(Configuration.Current.Inventory.karveInventoryRows, karveChestInventoryMinRows, karveChestInventoryMaxRows);
                     inventoryColumns = Helper.Clamp(Configuration.Current.Inventory.karveInventoryColumns, karveChestInventoryMinCol, karveChestInventoryMaxCol);
                 }
-                // Longboat (Large boat)
-                else if (containerName.Contains("VikingShip"))
+                // Longboat
+                else if (prefabName == "VikingShip")
                 {
                     inventoryRows = Helper.Clamp(Configuration.Current.Inventory.longboatInventoryRows, longboatChestInventoryMinRows, longboatChestInventoryMaxRows);
                     inventoryColumns = Helper.Clamp(Configuration.Current.Inventory.longboatInventoryColumns, longboatChestInventoryMinCol, longboatChestInventoryMaxCol);
                 }
+                // Drakkar
+                else if (prefabName == "VikingShip_Ashlands")
+                {
+                    inventoryRows = Helper.Clamp(Configuration.Current.Inventory.drakkarInventoryRows, drakkarChestInventoryMinRows, drakkarChestInventoryMaxRows);
+                    inventoryColumns = Helper.Clamp(Configuration.Current.Inventory.drakkarInventoryColumns, drakkarChestInventoryMinCol, drakkarChestInventoryMaxCol);
+                }
                 // Cart (Wagon)
-                else if (containerName.Contains("Cart"))
+                else if (prefabName == "Cart")
                 {
                     inventoryRows = Helper.Clamp(Configuration.Current.Inventory.cartInventoryRows, cartChestInventoryMinRows, cartChestInventoryMaxRows);
                     inventoryColumns = Helper.Clamp(Configuration.Current.Inventory.cartInventoryColumns, cartChestInventoryMinCol, cartChestInventoryMaxCol);

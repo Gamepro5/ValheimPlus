@@ -22,7 +22,7 @@ import sys
 # The upstream version this fork is based on. Deliberately NOT bumped: Server.enforceMod compares
 # version strings, so keeping it means clients on official ValheimPlus can still connect. Our own
 # release numbering lives in the git tag instead.
-BASE_VERSION = "0.10.2.0"
+BASE_VERSION = "10.4.0.0"
 
 # Config entries -> bound by name, so they reach the file as identifiers (UTF-8).
 CONFIG_KEYS = ("softTissue", "extraPlayerInventoryRows", "eitrRegen",

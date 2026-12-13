@@ -13,9 +13,9 @@ namespace ValheimPlus.GameClasses
     {
         public static bool IsValidAnimalType(string name)
         {
-            if (!TameableHelpers.NamedTypes.TryGetValue(name, out var type)) return false;
             var config = Configuration.Current.Procreation;
-            return config.animalTypes.HasFlag(type);
+            return config.IsEnabled && name != null && TameableHelpers.NamedTypes.TryGetValue(name, out var type)
+                   && config.animalTypes.HasFlag(type);
         }
 
         public static bool IsHungerIgnored(Tameable instance)
@@ -105,7 +105,7 @@ namespace ValheimPlus.GameClasses
             if (!config.IsEnabled)
                 return;
 
-            if (!ProcreationHelpers.IsValidAnimalType(__instance.m_character.m_name))
+            if (!__instance.m_character || !ProcreationHelpers.IsValidAnimalType(__instance.m_character.m_name))
                 return;
 
             __instance.m_requiredLovePoints = (int)Helper.applyModifierValue(

@@ -1,12 +1,15 @@
-﻿using HarmonyLib;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Reflection;
 using System.Reflection.Emit;
+using HarmonyLib;
+using JetBrains.Annotations;
 using UnityEngine;
 using ValheimPlus.Configurations;
 using ValheimPlus.Utility;
+using Object = UnityEngine.Object;
 
 namespace ValheimPlus.GameClasses
 {
@@ -39,7 +42,9 @@ namespace ValheimPlus.GameClasses
 
                 if (Configuration.Current.Furnace.allowAllOres)
                 {
-                    __instance.m_conversion.AddRange(FurnaceDefinitions.AdditionalConversions);
+                    __instance.m_conversion.AddRange(FurnaceDefinitions.AdditionalConversions
+                        .Where(c => __instance.m_conversion.All(existing => existing.m_from != c.m_from))
+                        .ToList());
                 }
             }
             else if (__instance.m_name.Equals(SmelterDefinitions.WindmillName) && Configuration.Current.Windmill.IsEnabled)
@@ -117,59 +122,87 @@ namespace ValheimPlus.GameClasses
     [HarmonyPatch(typeof(Smelter), nameof(Smelter.Spawn))]
     public static class Smelter_Spawn_Patch
     {
-        private static bool Prefix(string ore, int stack, ref Smelter __instance)
+        [UsedImplicitly]
+        private static bool Prefix(string ore, ref int stack, ref Smelter __instance)
         {
-            Smelter smelter = __instance; // allowing access to local function
-            if (!smelter.m_nview.IsOwner())
+            if (!__instance.m_nview.IsOwner())
                 return true;
 
-            if (__instance.m_name.Equals(SmelterDefinitions.KilnName) && Configuration.Current.Kiln.IsEnabled && Configuration.Current.Kiln.autoDeposit)
+            if (__instance.m_name.Equals(SmelterDefinitions.KilnName) && Configuration.Current.Kiln.IsEnabled &&
+                Configuration.Current.Kiln.autoDeposit)
             {
-                return spawn(Helper.Clamp(Configuration.Current.Kiln.autoRange, 1, 50), Configuration.Current.Kiln.ignorePrivateAreaCheck);
+                return Deposit(__instance, ore, ref stack, Configuration.Current.Kiln.autoRange,
+                    Configuration.Current.Kiln.ignorePrivateAreaCheck);
             }
-            if (__instance.m_name.Equals(SmelterDefinitions.SmelterName) && Configuration.Current.Smelter.IsEnabled && Configuration.Current.Smelter.autoDeposit)
-            {
-                return spawn(Helper.Clamp(Configuration.Current.Smelter.autoRange, 1, 50), Configuration.Current.Smelter.ignorePrivateAreaCheck);
-            }
-            if (__instance.m_name.Equals(SmelterDefinitions.FurnaceName) && Configuration.Current.Furnace.IsEnabled && Configuration.Current.Furnace.autoDeposit)
-            {
-                return spawn(Helper.Clamp(Configuration.Current.Furnace.autoRange, 1, 50), Configuration.Current.Furnace.ignorePrivateAreaCheck);
-            }
-            if (__instance.m_name.Equals(SmelterDefinitions.WindmillName) && Configuration.Current.Windmill.IsEnabled && Configuration.Current.Windmill.autoDeposit)
-            {
-                return spawn(Helper.Clamp(Configuration.Current.Windmill.autoRange, 1, 50), Configuration.Current.Windmill.ignorePrivateAreaCheck);
-            }
-            if (__instance.m_name.Equals(SmelterDefinitions.SpinningWheelName) && Configuration.Current.SpinningWheel.IsEnabled && Configuration.Current.SpinningWheel.autoDeposit)
-            {
-                return spawn(Helper.Clamp(Configuration.Current.SpinningWheel.autoRange, 1, 50), Configuration.Current.SpinningWheel.ignorePrivateAreaCheck);
-            }
-            if (__instance.m_name.Equals(SmelterDefinitions.EitrRefineryName) && Configuration.Current.EitrRefinery.IsEnabled && Configuration.Current.EitrRefinery.autoDeposit)
-            {
-                return spawn(Helper.Clamp(Configuration.Current.EitrRefinery.autoRange, 1, 50), Configuration.Current.EitrRefinery.ignorePrivateAreaCheck);
-            }
-            if (__instance.m_name.Equals(SmelterDefinitions.FrigidKilnName) && Configuration.Current.FrigidKiln.IsEnabled && Configuration.Current.FrigidKiln.autoDeposit)
-            {
-                return spawn(Helper.Clamp(Configuration.Current.FrigidKiln.autoRange, 1, 50), Configuration.Current.FrigidKiln.ignorePrivateAreaCheck);
-            }
-            bool spawn(float autoDepositRange, bool ignorePrivateAreaCheck)
-            {
-                List<Container> nearbyChests = InventoryAssistant.GetNearbyChestsForMachine(smelter.gameObject, autoDepositRange, !ignorePrivateAreaCheck);
-                if (nearbyChests.Count == 0)
-                    return true;
 
-                if (autoDepositRange > 50)
-                    autoDepositRange = 50;
-                else if (autoDepositRange < 1)
-                    autoDepositRange = 1;
+            if (__instance.m_name.Equals(SmelterDefinitions.SmelterName) && Configuration.Current.Smelter.IsEnabled &&
+                Configuration.Current.Smelter.autoDeposit)
+            {
+                return Deposit(__instance, ore, ref stack, Configuration.Current.Smelter.autoRange,
+                    Configuration.Current.Smelter.ignorePrivateAreaCheck);
+            }
 
-                // Replicating original code, just "spawning/adding" the item inside the chest makes it "not have a prefab"
-                GameObject itemPrefab = ObjectDB.instance.GetItemPrefab(smelter.GetItemConversion(ore).m_to.gameObject.name);
+            if (__instance.m_name.Equals(SmelterDefinitions.FurnaceName) && Configuration.Current.Furnace.IsEnabled &&
+                Configuration.Current.Furnace.autoDeposit)
+            {
+                return Deposit(__instance, ore, ref stack, Configuration.Current.Furnace.autoRange,
+                    Configuration.Current.Furnace.ignorePrivateAreaCheck);
+            }
 
-                // Also replication of original code, really have no idead what it is for, didn't bother look
-                ZNetView.m_forceDisableInit = true;
-                GameObject spawnedOre = Object.Instantiate<GameObject>(itemPrefab);
-                ZNetView.m_forceDisableInit = false;
+            if (__instance.m_name.Equals(SmelterDefinitions.WindmillName) && Configuration.Current.Windmill.IsEnabled &&
+                Configuration.Current.Windmill.autoDeposit)
+            {
+                return Deposit(__instance, ore, ref stack, Configuration.Current.Windmill.autoRange,
+                    Configuration.Current.Windmill.ignorePrivateAreaCheck);
+            }
 
+            if (__instance.m_name.Equals(SmelterDefinitions.SpinningWheelName) &&
+                Configuration.Current.SpinningWheel.IsEnabled && Configuration.Current.SpinningWheel.autoDeposit)
+            {
+                return Deposit(__instance, ore, ref stack, Configuration.Current.SpinningWheel.autoRange,
+                    Configuration.Current.SpinningWheel.ignorePrivateAreaCheck);
+            }
+
+            if (__instance.m_name.Equals(SmelterDefinitions.EitrRefineryName) &&
+                Configuration.Current.EitrRefinery.IsEnabled && Configuration.Current.EitrRefinery.autoDeposit)
+            {
+                return Deposit(__instance, ore, ref stack, Configuration.Current.EitrRefinery.autoRange,
+                    Configuration.Current.EitrRefinery.ignorePrivateAreaCheck);
+            }
+
+            if (__instance.m_name.Equals(SmelterDefinitions.FrigidKilnName) &&
+                Configuration.Current.FrigidKiln.IsEnabled && Configuration.Current.FrigidKiln.autoDeposit)
+            {
+                return Deposit(__instance, ore, ref stack, Configuration.Current.FrigidKiln.autoRange,
+                    Configuration.Current.FrigidKiln.ignorePrivateAreaCheck);
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// Puts the output in nearby chests. Returns true to let vanilla drop what no chest took, with stack set to that amount.
+        /// </summary>
+        private static bool Deposit(Smelter smelter, string ore, ref int stack, float autoDepositRange,
+            bool ignorePrivateAreaCheck)
+        {
+            var range = Helper.Clamp(autoDepositRange, 1, 50);
+            List<Container> nearbyChests =
+                InventoryAssistant.GetNearbyChestsForMachine(smelter.gameObject, range, !ignorePrivateAreaCheck);
+            if (nearbyChests.Count == 0)
+                return true;
+
+            // Replicating original code, just "spawning/adding" the item inside the chest makes it "not have a prefab"
+            GameObject itemPrefab =
+                ObjectDB.instance.GetItemPrefab(smelter.GetItemConversion(ore).m_to.gameObject.name);
+
+            // Also replication of original code, really have no idea what it is for, didn't bother to look
+            ZNetView.m_forceDisableInit = true;
+            GameObject spawnedOre = Object.Instantiate<GameObject>(itemPrefab);
+            ZNetView.m_forceDisableInit = false;
+
+            try
+            {
                 // assign stack size, nobody wants a 0/20 stack of metals (its not very usefull)
                 ItemDrop comp = spawnedOre.GetComponent<ItemDrop>();
                 comp.m_itemData.m_stack = stack;
@@ -178,42 +211,39 @@ namespace ValheimPlus.GameClasses
                 // put in the chest is indistinguishable from what the smelter would have dropped.
                 ItemDrop.OnCreateNew(comp,
                     (smelter.m_nview.GetZDO().GetBool(ZDOVars.s_cheatedQueued) ||
-                     smelter.m_nview.GetZDO().GetBool(ZDOVars.s_cheated)) &&
+                     smelter.m_nview.GetZDO().IsCheated()) &&
                     !PlayerProfile.s_bypassCheatChecks);
 
-                bool result = spawnNearbyChest(true);
-                Object.Destroy(spawnedOre);
-
-                bool spawnNearbyChest(bool mustHaveItem)
+                // Chests that already hold the item first, then any chest.
+                for (int pass = 0; pass < 2; pass++)
                 {
                     foreach (Container chest in nearbyChests)
                     {
                         Inventory cInventory = chest.GetInventory();
-                        if (mustHaveItem && !cInventory.HaveItem(comp.m_itemData.m_shared.m_name))
+                        if (pass == 0 && !cInventory.HaveItem(comp.m_itemData.m_shared.m_name))
                             continue;
 
+                        // AddItem can top up existing stacks and still return false, leaving only the rest in the item.
+                        int before = comp.m_itemData.m_stack;
                         bool added = cInventory.AddItem(comp.m_itemData);
+                        if (added || comp.m_itemData.m_stack < before)
+                            InventoryAssistant.ConveyContainerToNetwork(chest);
                         if (!added)
-                        {
-                            // Chest full, move to the next
                             continue;
-                        }
 
-                        smelter.m_produceEffects.Create(smelter.transform.position, smelter.transform.rotation, null, 1f);
-                        InventoryAssistant.ConveyContainerToNetwork(chest);
+                        smelter.m_produceEffects.Create(smelter.transform.position, smelter.transform.rotation);
                         return false;
                     }
-
-                    if (mustHaveItem)
-                        return spawnNearbyChest(false);
-
-                    return true;
                 }
-                return result;
+
+                // Only drop what no chest took, or the part already deposited is duplicated.
+                stack = comp.m_itemData.m_stack;
+                return true;
             }
-
-
-            return true;
+            finally
+            {
+                Object.Destroy(spawnedOre);
+            }
         }
     }
 
@@ -234,6 +264,7 @@ namespace ValheimPlus.GameClasses
             float autoFuelRange = 0f;
             bool ignorePrivateAreaCheck = false;
             bool isKiln = false;
+            bool isWindmill = false;
             if (smelter.m_name.Equals(SmelterDefinitions.KilnName))
             {
                 if (!Configuration.Current.Kiln.IsEnabled || !Configuration.Current.Kiln.autoFuel)
@@ -260,6 +291,7 @@ namespace ValheimPlus.GameClasses
             {
                 if (!Configuration.Current.Windmill.IsEnabled || !Configuration.Current.Windmill.autoFuel)
                     return;
+                isWindmill = true;
                 autoFuelRange = Configuration.Current.Windmill.autoRange;
                 ignorePrivateAreaCheck = Configuration.Current.Windmill.ignorePrivateAreaCheck;
             }
@@ -307,71 +339,116 @@ namespace ValheimPlus.GameClasses
             autoFuelRange = Helper.Clamp(autoFuelRange, 1, 50);
 
             int toMaxOre = smelter.m_maxOre - smelter.GetQueueSize();
-            int toMaxFuel = smelter.m_maxFuel - (int)System.Math.Ceiling(smelter.GetFuel());
+            int toMaxFuel = smelter.m_maxFuel - (int)Math.Ceiling(smelter.GetFuel());
+            bool needsFuel = smelter.m_fuelItem && toMaxFuel > 0;
 
-            if (smelter.m_fuelItem && toMaxFuel > 0)
+            if (!needsFuel && toMaxOre <= 0) return;
+
+            var nearbyChests =
+                InventoryAssistant.GetNearbyChestsForMachine(smelter.gameObject, autoFuelRange,
+                    !ignorePrivateAreaCheck);
+
+            if (needsFuel)
             {
-                ItemDrop.ItemData fuelItemData = smelter.m_fuelItem.m_itemData;
+                var fuelItemData = smelter.m_fuelItem.m_itemData;
 
                 // Check for fuel in nearby containers
-                int addedFuel = InventoryAssistant.RemoveItemInAmountFromChests(
-                    InventoryAssistant.GetNearbyChestsForMachine(smelter.gameObject, autoFuelRange, !ignorePrivateAreaCheck),
-                    fuelItemData, toMaxFuel);
+                int addedFuel = InventoryAssistant.RemoveItemInAmountFromChests(nearbyChests, fuelItemData, toMaxFuel);
                 for (int i = 0; i < addedFuel; i++)
                 {
-                    smelter.m_nview.InvokeRPC("RPC_AddFuel", new object[] { });
+                    smelter.m_nview.InvokeRPC("RPC_AddFuel");
                 }
+
                 if (addedFuel > 0)
-                    ValheimPlusPlugin.Logger.LogDebug("Added " + addedFuel + " fuel(" + fuelItemData.m_shared.m_name + ") in " + smelter.m_name);
+                    ValheimPlusPlugin.Logger.LogDebug("Added " + addedFuel + " fuel(" + fuelItemData.m_shared.m_name +
+                                                      ") in " + smelter.m_name);
             }
-            if (toMaxOre > 0)
+
+            if (toMaxOre <= 0) return;
+
+            var conversions = GetAutoFuelConversions(smelter, isKiln, isWindmill, nearbyChests);
+            if (conversions == null) return;
+
+            foreach (Container container in nearbyChests)
             {
-                List<Container> nearbyChests = InventoryAssistant.GetNearbyChestsForMachine(smelter.gameObject, autoFuelRange, !ignorePrivateAreaCheck);
-                foreach (Container c in nearbyChests)
+                foreach (Smelter.ItemConversion conversion in conversions)
                 {
-                    foreach (Smelter.ItemConversion itemConversion in smelter.m_conversion)
+                    ItemDrop.ItemData oreItem = conversion.m_from.m_itemData;
+
+                    // Read the flag off the chest's own item before we take it, so cheated ore
+                    // stays cheated once it is in the smelter.
+                    bool oreCheated = container.GetInventory().GetAllItems()
+                        .Any(i => i.m_shared.m_name == oreItem.m_shared.m_name && i.m_cheated);
+
+                    int addedOres = InventoryAssistant.RemoveItemFromChest(container, oreItem, toMaxOre);
+                    if (addedOres <= 0) continue;
+
+                    var orePrefab = ObjectDB.instance.GetItemPrefab(conversion.m_from.gameObject.name);
+
+                    for (int i = 0; i < addedOres; i++)
                     {
-                        if (isKiln)
-                        {
-                            if (Configuration.Current.Kiln.dontProcessFineWood && itemConversion.m_from.m_itemData.m_shared.m_name.Equals(WoodDefinitions.FineWoodName)) continue;
-                            if (Configuration.Current.Kiln.dontProcessRoundLog && itemConversion.m_from.m_itemData.m_shared.m_name.Equals(WoodDefinitions.RoundLogName)) continue;
-
-                            int threshold = Configuration.Current.Kiln.stopAutoFuelThreshold < 0 ? 0 : Configuration.Current.Kiln.stopAutoFuelThreshold;
-                            if (threshold > 0 && InventoryAssistant.GetItemAmountInItemList(InventoryAssistant.GetNearbyChestItemsByContainerList(nearbyChests), itemConversion.m_to.m_itemData) >= threshold) return;
-                        }
-
-                        ItemDrop.ItemData oreItem = itemConversion.m_from.m_itemData;
-
-                        // Read the flag off the chest's own item before we take it, so cheated ore
-                        // stays cheated once it is in the smelter.
-                        bool oreCheated = c.GetInventory().GetAllItems()
-                            .Any(i => i.m_shared.m_name == oreItem.m_shared.m_name && i.m_cheated);
-
-                        int addedOres = InventoryAssistant.RemoveItemFromChest(c, oreItem, toMaxOre);
-                        if (addedOres > 0)
-                        {
-                            GameObject orePrefab = ObjectDB.instance.GetItemPrefab(itemConversion.m_from.gameObject.name);
-
-                            for (int i = 0; i < addedOres; i++)
-                            {
-                                smelter.m_nview.InvokeRPC("RPC_AddOre", new object[] { orePrefab.name, oreCheated });
-                            }
-                            toMaxOre -= addedOres;
-                            if (addedOres > 0)
-                                ValheimPlusPlugin.Logger.LogDebug("Added " + addedOres + " ores(" + oreItem.m_shared.m_name + ") in " + smelter.m_name);
-                            if (toMaxOre == 0)
-                                return;
-                        }
+                        smelter.m_nview.InvokeRPC("RPC_AddOre", orePrefab.name, oreCheated);
                     }
+
+                    toMaxOre -= addedOres;
+                    if (addedOres > 0)
+                        ValheimPlusPlugin.Logger.LogDebug("Added " + addedOres + " ores(" +
+                                                          oreItem.m_shared.m_name + ") in " + smelter.m_name);
+                    if (toMaxOre == 0) return;
                 }
             }
+        }
+
+        /// <summary>
+        /// Conversions auto-fuel may pull this tick, or null when the Kiln's coal threshold stops it entirely.
+        /// Worked out once per tick, since the chest totals don't change while pulling input.
+        /// </summary>
+        private static List<Smelter.ItemConversion> GetAutoFuelConversions(Smelter smelter, bool isKiln,
+            bool isWindmill, List<Container> nearbyChests)
+        {
+
+            // Only gathered when a threshold needs it.
+            List<ItemDrop.ItemData> chestItems = null;
+
+            int AmountInChests(ItemDrop.ItemData item)
+            {
+                chestItems ??= InventoryAssistant.GetNearbyChestItemsByContainerList(nearbyChests);
+                return InventoryAssistant.GetItemAmountInItemList(chestItems, item);
+            }
+
+            var conversions = new List<Smelter.ItemConversion>();
+            foreach (Smelter.ItemConversion conversion in smelter.m_conversion)
+            {
+                var fromName = conversion.m_from.m_itemData.m_shared.m_name;
+                var toData = conversion.m_to.m_itemData;
+                if (isKiln)
+                {
+                    var kilnConfig = Configuration.Current.Kiln;
+                    if (kilnConfig.dontProcessFineWood && fromName.Equals(WoodDefinitions.FineWoodName)) continue;
+                    if (kilnConfig.dontProcessRoundLog && fromName.Equals(WoodDefinitions.RoundLogName)) continue;
+
+                    int threshold = kilnConfig.stopAutoFuelThreshold;
+                    if (threshold > 0 && AmountInChests(toData) >= threshold) return null;
+                }
+
+                if (isWindmill)
+                {
+                    var windmillConfig = Configuration.Current.Windmill;
+                    int threshold = windmillConfig.stopAutoFuelOatThreshold;
+                    if (threshold > 0 && fromName.Equals(WindmillDefinitions.OatName) &&
+                        AmountInChests(toData) >= threshold) continue;
+                }
+                conversions.Add(conversion);
+            }
+
+            return conversions;
         }
     }
 
     [HarmonyPatch(typeof(Smelter), nameof(Smelter.FindCookableItem))]
     public static class Smelter_FindCookableItem_Transpiler
     {
-        private static MethodInfo method_PreventUsingSpecificWood = AccessTools.Method(typeof(Smelter_FindCookableItem_Transpiler), nameof(Smelter_FindCookableItem_Transpiler.PreventUsingSpecificWood));
+        private static MethodInfo method_PreventUsingSpecificWood = AccessTools.Method(typeof(Smelter_FindCookableItem_Transpiler), nameof(PreventUsingSpecificWood));
 
         /// <summary>
         /// Patches out the function that check for Cookable items.
@@ -425,7 +502,7 @@ namespace ValheimPlus.GameClasses
     public static class Smelter_UpdaterSmelter_Transpiler
     {
         private static MethodInfo method_Windmill_GetPowerOutput = AccessTools.Method(typeof(Windmill), nameof(Windmill.GetPowerOutput));
-        private static MethodInfo method_GetPowerOutput = AccessTools.Method(typeof(Smelter_UpdaterSmelter_Transpiler), nameof(Smelter_UpdaterSmelter_Transpiler.GetPowerOutput));
+        private static MethodInfo method_GetPowerOutput = AccessTools.Method(typeof(Smelter_UpdaterSmelter_Transpiler), nameof(GetPowerOutput));
 
         /// <summary>
         /// Patches out the code that get the power output of a windmill.
@@ -457,42 +534,48 @@ namespace ValheimPlus.GameClasses
 
     public static class SmelterDefinitions
     {
-        public static readonly string KilnName = "$piece_charcoalkiln";
-        public static readonly string SmelterName = "$piece_smelter";
-        public static readonly string FurnaceName = "$piece_blastfurnace";
-        public static readonly string WindmillName = "$piece_windmill";
-        public static readonly string SpinningWheelName = "$piece_spinningwheel";
-        public static readonly string EitrRefineryName = "$piece_eitrrefinery";
-        public static readonly string HotTubName = "$piece_bathtub";
-        public static readonly string FrigidKilnName = "$piece_frostkiln";
+        public const string KilnName = "$piece_charcoalkiln";
+        public const string SmelterName = "$piece_smelter";
+        public const string FurnaceName = "$piece_blastfurnace";
+        public const string WindmillName = "$piece_windmill";
+        public const string SpinningWheelName = "$piece_spinningwheel";
+        public const string EitrRefineryName = "$piece_eitrrefinery";
+        public const string HotTubName = "$piece_bathtub";
+        public const string FrigidKilnName = "$piece_frostkiln";
     }
 
     public static class FurnaceDefinitions
     {
-        public static readonly string CopperOrePrefabName = "CopperOre";
-        public static readonly string CopperScrapPrefabName = "CopperScrap";
-        public static readonly string ScrapIronPrefabName = "IronScrap";
-        public static readonly string SilverOrePrefabName = "SilverOre";
-        public static readonly string TinOrePrefabName = "TinOre";
+        private const string SmelterPrefabName = "smelter";
 
-        public static readonly string CopperPrefabName = "Copper";
-        public static readonly string IronPrefabName = "Iron";
-        public static readonly string SilverPrefabName = "Silver";
-        public static readonly string TinPrefabName = "Tin";
+        private static List<Smelter.ItemConversion> _additionalConversions;
 
-        public static readonly List<Smelter.ItemConversion> AdditionalConversions = new List<Smelter.ItemConversion>
+        /// <summary>The smelter's conversions, read from its prefab on first use.</summary>
+        public static List<Smelter.ItemConversion> AdditionalConversions =>
+            _additionalConversions ??= FindSmelterConversions();
+
+        private static List<Smelter.ItemConversion> FindSmelterConversions()
         {
-            new Smelter.ItemConversion() { m_from = ObjectDB.instance.GetItemPrefab(CopperOrePrefabName).GetComponent<ItemDrop>(), m_to = ObjectDB.instance.GetItemPrefab(CopperPrefabName).GetComponent<ItemDrop>().GetComponent<ItemDrop>() },
-            new Smelter.ItemConversion() { m_from = ObjectDB.instance.GetItemPrefab(CopperScrapPrefabName).GetComponent<ItemDrop>(), m_to = ObjectDB.instance.GetItemPrefab(CopperPrefabName).GetComponent<ItemDrop>().GetComponent<ItemDrop>() },
-            new Smelter.ItemConversion() { m_from = ObjectDB.instance.GetItemPrefab(ScrapIronPrefabName).GetComponent<ItemDrop>(), m_to = ObjectDB.instance.GetItemPrefab(IronPrefabName).GetComponent<ItemDrop>().GetComponent<ItemDrop>() },
-            new Smelter.ItemConversion() { m_from = ObjectDB.instance.GetItemPrefab(SilverOrePrefabName).GetComponent<ItemDrop>(), m_to = ObjectDB.instance.GetItemPrefab(SilverPrefabName).GetComponent<ItemDrop>().GetComponent<ItemDrop>() },
-            new Smelter.ItemConversion() { m_from = ObjectDB.instance.GetItemPrefab(TinOrePrefabName).GetComponent<ItemDrop>(), m_to = ObjectDB.instance.GetItemPrefab(TinPrefabName).GetComponent<ItemDrop>().GetComponent<ItemDrop>() }
-        };
+            var smelter = ZNetScene.instance.GetPrefab(SmelterPrefabName)?.GetComponent<Smelter>();
+
+            if (smelter == null)
+            {
+                ValheimPlusPlugin.Logger.LogWarning("Smelter prefab not found, furnace allowAllOres has no effect.");
+                return new List<Smelter.ItemConversion>();
+            }
+
+            return smelter.m_conversion;
+        }
     }
 
     public static class WoodDefinitions
     {
         public static readonly string FineWoodName = "$item_finewood";
         public static readonly string RoundLogName = "$item_roundlog";
+    }
+
+    public static class WindmillDefinitions
+    {
+        public static readonly string OatName = "$item_oat";
     }
 }
